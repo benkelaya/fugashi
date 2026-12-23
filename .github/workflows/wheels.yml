@@ -63,6 +63,7 @@ jobs:
           git clone --depth=1 https://github.com/chezou/mecab.git C:\mecab_src || exit /b 1
           cd /d C:\mecab_src\mecab\src || exit /b 1
           powershell -Command "(Get-Content Makefile.msvc.in) -replace '/MACHINE:X86','/MACHINE:ARM64' -replace '/EHsc','/std:c++14 /EHsc' -replace '@DIC_VERSION@','102' -replace '@VERSION@','0.996' | Set-Content Makefile.msvc" || exit /b 1
+          powershell -Command "(Get-Content dictionary.cpp) -replace 'struct pair_1st_cmp: public std::binary_function<bool, T1, T2>','struct pair_1st_cmp' | Set-Content dictionary.cpp" || exit /b 1
           nmake -f Makefile.msvc libmecab || exit /b 1
           mkdir C:\mecab || exit /b 1
           copy /Y libmecab.dll C:\mecab\ || exit /b 1
