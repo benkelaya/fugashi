@@ -1,3 +1,5 @@
+> **fugashi-ng** is a prebuilt-wheels redistribution of [polm/fugashi](https://github.com/polm/fugashi) (`v1.5.2`, commit `1576b66a2bf8173da50e1930791f0dcb96111590`) with MeCab bundled for Python 3.10 through 3.15 across Linux (`x86_64`, `aarch64`), macOS (`arm64`, `x86_64`), and Windows (`AMD64`, `ARM64`). The Python import name remains `fugashi`. Original MIT / BSD-3-Clause licenses and authors are preserved unchanged.
+
 [![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://fugashi.streamlit.app)
 [![Current PyPI packages](https://badge.fury.io/py/fugashi.svg)](https://pypi.org/project/fugashi/)
 ![Test Status](https://github.com/polm/fugashi/workflows/test-manylinux/badge.svg)

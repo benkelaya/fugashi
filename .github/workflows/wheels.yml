@@ -1,0 +1,101 @@
+# Build fugashi-ng wheels across all 6 target platforms (Python 3.10 to 3.15)
+name: wheels
+
+on:
+  push:
+    branches: [master, main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    name: ${{ matrix.os }} ${{ matrix.arch }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04, arch: x86_64 }
+          - { os: ubuntu-24.04-arm, arch: aarch64 }
+          - { os: macos-latest, arch: arm64, deployment: "11.0" }
+          - { os: macos-15-intel, arch: x86_64, deployment: "10.12" }
+          - { os: windows-2022, arch: AMD64 }
+          - { os: windows-11-arm, arch: ARM64 }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Build MeCab on macOS
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          export MACOSX_DEPLOYMENT_TARGET=${{ matrix.deployment }}
+          git clone --depth=1 https://github.com/taku910/mecab.git /tmp/mecab_src
+          cd /tmp/mecab_src/mecab
+          ./configure --enable-utf8-only
+          make -j$(sysctl -n hw.logicalcpu_max)
+          sudo make install
+
+      - name: Install prebuilt MeCab on Windows AMD64
+        if: matrix.os == 'windows-2022'
+        shell: bash
+        run: |
+          curl -fSLo /tmp/mecab-msvc-x64.zip "https://github.com/chezou/mecab/releases/download/mecab-0.996-msvc-5/mecab-msvc-x64.zip"
+          mkdir -p C:/mecab
+          unzip -o /tmp/mecab-msvc-x64.zip -d C:/mecab
+
+      - name: Setup MSVC ARM64
+        if: matrix.os == 'windows-11-arm'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: arm64
+
+      - name: Build MeCab on Windows ARM64
+        if: matrix.os == 'windows-11-arm'
+        shell: cmd
+        run: |
+          git clone --depth=1 https://github.com/chezou/mecab.git C:\mecab_src
+          cd C:\mecab_src\mecab\src
+          powershell -Command "(Get-Content Makefile.msvc.in) -replace '/MACHINE:X86','/MACHINE:ARM64' -replace '@DIC_VERSION@','102' -replace '@VERSION@','0.996' | Set-Content Makefile.msvc"
+          nmake -f Makefile.msvc libmecab
+          mkdir C:\mecab
+          copy /Y libmecab.dll C:\mecab\
+          copy /Y libmecab.lib C:\mecab\
+          copy /Y mecab.h C:\mecab\
+
+      - uses: pypa/cibuildwheel@v4.4.0
+        env:
+          CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*"
+          CIBW_ARCHS: ${{ matrix.arch }}
+          CIBW_SKIP: "*-musllinux_* *-win32"
+          CIBW_BEFORE_ALL_LINUX: "git clone --depth=1 https://github.com/taku910/mecab.git /tmp/mecab_src && cd /tmp/mecab_src/mecab && ./configure --enable-utf8-only && make -j$(nproc) && make install && ldconfig"
+          CIBW_ENVIRONMENT_MACOS: "MACOSX_DEPLOYMENT_TARGET=${{ matrix.deployment }}"
+          CIBW_ENVIRONMENT_WINDOWS: "FUGASHI_NO_BUNDLE_DLL=1"
+          CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: "pip install delvewheel && delvewheel repair --add-path C:/mecab -w {dest_dir} {wheel}"
+          CIBW_TEST_REQUIRES: "unidic-lite"
+          CIBW_TEST_COMMAND: "python -c \"import fugashi; t = fugashi.Tagger(); w = [x.surface for x in t('東京に行く')]; assert w == ['東京', 'に', '行く'], w\""
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.os }}-${{ matrix.arch }}
+          path: ./wheelhouse/*.whl
+
+  sdist:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install build setuptools-scm && python -m build --sdist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
