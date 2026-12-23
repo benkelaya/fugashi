@@ -60,14 +60,14 @@ jobs:
         if: matrix.os == 'windows-11-arm'
         shell: cmd
         run: |
-          git clone --depth=1 https://github.com/chezou/mecab.git C:\mecab_src
-          cd /d C:\mecab_src\mecab\src
-          powershell -Command "(Get-Content Makefile.msvc.in) -replace '/MACHINE:X86','/MACHINE:ARM64' -replace '@DIC_VERSION@','102' -replace '@VERSION@','0.996' | Set-Content Makefile.msvc"
-          nmake -f Makefile.msvc libmecab
-          mkdir C:\mecab
-          copy /Y libmecab.dll C:\mecab\
-          copy /Y libmecab.lib C:\mecab\
-          copy /Y mecab.h C:\mecab\
+          git clone --depth=1 https://github.com/chezou/mecab.git C:\mecab_src || exit /b 1
+          cd /d C:\mecab_src\mecab\src || exit /b 1
+          powershell -Command "(Get-Content Makefile.msvc.in) -replace '/MACHINE:X86','/MACHINE:ARM64' -replace '/EHsc','/std:c++14 /EHsc' -replace '@DIC_VERSION@','102' -replace '@VERSION@','0.996' | Set-Content Makefile.msvc" || exit /b 1
+          nmake -f Makefile.msvc libmecab || exit /b 1
+          mkdir C:\mecab || exit /b 1
+          copy /Y libmecab.dll C:\mecab\ || exit /b 1
+          copy /Y libmecab.lib C:\mecab\ || exit /b 1
+          copy /Y mecab.h C:\mecab\ || exit /b 1
           dir C:\mecab
 
       - uses: pypa/cibuildwheel@v4.4.0
