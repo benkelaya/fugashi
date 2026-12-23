@@ -43,11 +43,12 @@ jobs:
 
       - name: Install prebuilt MeCab on Windows AMD64
         if: matrix.os == 'windows-2022'
-        shell: bash
+        shell: pwsh
         run: |
-          curl -fSLo /tmp/mecab-msvc-x64.zip "https://github.com/chezou/mecab/releases/download/mecab-0.996-msvc-5/mecab-msvc-x64.zip"
-          mkdir -p C:/mecab
-          unzip -o /tmp/mecab-msvc-x64.zip -d C:/mecab
+          New-Item -ItemType Directory -Force -Path C:\mecab | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/chezou/mecab/releases/download/mecab-0.996-msvc-5/mecab-msvc-x64.zip" -OutFile C:\mecab-x64.zip
+          Expand-Archive -Force -Path C:\mecab-x64.zip -DestinationPath C:\mecab
+          Get-ChildItem C:\mecab
 
       - name: Setup MSVC ARM64
         if: matrix.os == 'windows-11-arm'
@@ -60,20 +61,21 @@ jobs:
         shell: cmd
         run: |
           git clone --depth=1 https://github.com/chezou/mecab.git C:\mecab_src
-          cd C:\mecab_src\mecab\src
+          cd /d C:\mecab_src\mecab\src
           powershell -Command "(Get-Content Makefile.msvc.in) -replace '/MACHINE:X86','/MACHINE:ARM64' -replace '@DIC_VERSION@','102' -replace '@VERSION@','0.996' | Set-Content Makefile.msvc"
           nmake -f Makefile.msvc libmecab
           mkdir C:\mecab
           copy /Y libmecab.dll C:\mecab\
           copy /Y libmecab.lib C:\mecab\
           copy /Y mecab.h C:\mecab\
+          dir C:\mecab
 
       - uses: pypa/cibuildwheel@v4.4.0
         env:
           CIBW_BUILD: "cp310-* cp311-* cp312-* cp313-* cp314-* cp315-*"
           CIBW_ARCHS: ${{ matrix.arch }}
           CIBW_SKIP: "*-musllinux_* *-win32"
-          CIBW_BEFORE_ALL_LINUX: "git clone --depth=1 https://github.com/taku910/mecab.git /tmp/mecab_src && cd /tmp/mecab_src/mecab && ./configure --enable-utf8-only && make -j$(nproc) && make install && ldconfig"
+          CIBW_BEFORE_ALL_LINUX: "git clone --depth=1 https://github.com/taku910/mecab.git /tmp/mecab_src && cd /tmp/mecab_src/mecab && ./configure --enable-utf8-only --build=$(uname -m)-unknown-linux-gnu && make -j$(nproc) && make install && ldconfig"
           CIBW_ENVIRONMENT_MACOS: "MACOSX_DEPLOYMENT_TARGET=${{ matrix.deployment }}"
           CIBW_ENVIRONMENT_WINDOWS: "FUGASHI_NO_BUNDLE_DLL=1"
           CIBW_REPAIR_WHEEL_COMMAND_WINDOWS: "pip install delvewheel && delvewheel repair --add-path C:/mecab -w {dest_dir} {wheel}"
@@ -94,6 +96,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: sudo apt-get update && sudo apt-get install -y libmecab-dev
       - run: pip install build setuptools-scm && python -m build --sdist
       - uses: actions/upload-artifact@v4
         with:
